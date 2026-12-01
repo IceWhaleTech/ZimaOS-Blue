@@ -1,9 +1,30 @@
 # ZimaOS Blue v0.11.1
 
-减少独立问候和明确要求「不用工具」的回复所携带的工具定义。
+本次更新降低了日常对话的开销，并提高了 Blue 判断何时需要使用工具的准确性。
 
-- 普通会话收到独立问候或致谢时省略工具定义。Agent 模式和已经发现工具的会话沿用原路由。
-- 把引用和代码示例中的 `without tools` 等文字作为数据处理，避免读文件等任务误关工具。明确的工具禁用指令仍然生效。
-- 图像意图匹配独立的 `art`，避免把 `Start` 等单词误判为绘图请求。
+## 下载
 
-本机使用同一模型并关闭缓存复测。独立问候的答复回合比上一版路由补丁少用 55.6% token。两道 ezpp 剖析题的答复回合 token 中位数比 Blue 0.11.0 低 56.4%，两题均答对。
+| 平台 | 安装包 | 下载大小 |
+| --- | --- | ---: |
+| macOS 桌面版 · Apple Silicon | [ZimaOS-Blue-0.11.1-macos-arm64.dmg](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/ZimaOS-Blue-0.11.1-macos-arm64.dmg) | 31.93 MiB |
+| macOS 桌面版 · Intel | [ZimaOS-Blue-0.11.1-macos-amd64.dmg](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/ZimaOS-Blue-0.11.1-macos-amd64.dmg) | 35.03 MiB |
+| macOS CLI · Apple Silicon | [blue-0.11.1-darwin-arm64.tar.gz](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/blue-0.11.1-darwin-arm64.tar.gz) | 31.23 MiB |
+| macOS CLI · Intel | [blue-0.11.1-darwin-amd64.tar.gz](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/blue-0.11.1-darwin-amd64.tar.gz) | 33.57 MiB |
+| Linux · x86_64 | [blue-0.11.1-linux-amd64.tar.gz](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/blue-0.11.1-linux-amd64.tar.gz) | 46.52 MiB |
+| Linux · arm64 | [blue-0.11.1-linux-arm64.tar.gz](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/blue-0.11.1-linux-arm64.tar.gz) | 44.29 MiB |
+| ZimaOS 模块 | [zimaos-blue.raw](https://github.com/IceWhaleTech/ZimaOS-Blue/releases/download/0.11.1/zimaos-blue.raw) | 46.66 MiB |
+
+## 改进
+
+- 降低简短闲聊和明确要求纯文本答复时的 token 消耗。
+
+## 修复
+
+- 避免将引用内容或示例误判为禁用工具的指令，确保需要工具的任务仍可正常使用工具。
+- 减少将普通对话误判为图片生成请求的情况。
+
+## 在 ZimaOS 上运行 Blue
+
+<p align="center"><a href="https://www.zimaspace.com/cn/zimaos?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=blue_zimaos&amp;utm_content=release_banner_zh"><img src="https://raw.githubusercontent.com/IceWhaleTech/ZimaOS-Blue/main/docs/assets/release/zimaos-banner.zh-CN.png" alt="ZimaOS：个人云，更简单，支持 Blue 本地 AI 智能体" width="640" /></a></p>
+
+用 ZimaOS 搭建个人云，统一管理文件和备份，并通过 Blue 运行本地 AI 智能体。
