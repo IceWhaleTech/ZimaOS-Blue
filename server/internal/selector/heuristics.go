@@ -2,6 +2,8 @@ package selector
 
 import (
 	"encoding/json"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -374,19 +376,45 @@ func detectLocalWorkspace(lower string) bool {
 	return hasContainer || hasFile
 }
 
+// ponytail: mask common quoted literals and Markdown blocks for this opt-out
+// check. Use a Markdown parser if nested or indented markup needs full coverage.
+var toolOptOutLiterals = regexp.MustCompile(
+	`(?m:^[ \t]*>[^\r\n]*)` +
+		"|(?ms:^[ \\t]*`{3,}[^\\n]*\\n.*?(?:^[ \\t]*`{3,}[^\\n]*|\\z))" +
+		`|(?ms:^[ \t]*~{3,}[^\n]*\n.*?(?:^[ \t]*~{3,}[^\n]*|\z))` +
+		"|`+[^`\\r\\n]*`+" +
+		`|"(?:\\.|[^"\\\r\n])*"` +
+		`|(?:^|[^\pL\pN_])'(?:\\.|[\pL\pN]'[\pL\pN]|[^'\\\r\n])*'` +
+		`|“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』`)
+
+// ExplicitlyDeclinesTools matches a tool opt-out outside quoted text and code.
+func ExplicitlyDeclinesTools(text string) bool {
+	lower := strings.ToLower(text)
+	containsOptOut := func(text string) bool {
+		return slices.ContainsFunc([]string{
+			"don't use tools", "don't use any tools", "don't use any tool", "don't call tools",
+			"do not use tools", "do not use any tools", "do not use any tool", "do not call tools",
+			"without tools", "without using tools", "不要使用任何工具", "不要使用工具",
+			"不要调用任何工具", "不要调用工具", "不用工具", "别用工具",
+		}, func(phrase string) bool { return ContainsTerm(text, phrase) })
+	}
+	return containsOptOut(lower) && containsOptOut(toolOptOutLiterals.ReplaceAllString(lower, "\n"))
+}
+
+// IsStandaloneSmalltalk accepts a greeting or thanks without an appended task.
+func IsStandaloneSmalltalk(text string) bool {
+	text = strings.TrimRight(strings.TrimSpace(text), " \t!?.,！？。，")
+	return slices.ContainsFunc(smalltalkPrefixes, func(phrase string) bool { return strings.EqualFold(text, phrase) })
+}
+
 // selectionQuery excludes local prohibitions from capability matching. The full
 // user query still reaches the model, which must obey those restrictions.
 func selectionQuery(lower string) (string, bool) {
+	if ExplicitlyDeclinesTools(lower) {
+		return "", true
+	}
 	if !staticCueMatchers.negationTermMatcher().ContainsAnyFold(lower) {
 		return lower, false
-	}
-	if ContainsAny(lower, []string{
-		"don't use tools", "don't use any tools", "don't use any tool", "don't call tools",
-		"do not use tools", "do not use any tools", "do not use any tool", "do not call tools",
-		"without tools", "without using tools", "不要使用任何工具", "不要使用工具",
-		"不要调用任何工具", "不要调用工具", "不用工具", "别用工具",
-	}) {
-		return "", true
 	}
 
 	// shortcut: clause boundaries handle explicit restrictions, not arbitrary

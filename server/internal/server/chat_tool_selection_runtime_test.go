@@ -1497,6 +1497,69 @@ func TestSelectChatToolSurfacesForRequest_LocalWorkspaceArtifactKeepsNativeFileW
 	}
 }
 
+func TestSelectChatTools_ExplicitNoTools(t *testing.T) {
+	registry := tools.NewRegistry()
+	registry.Register(tools.NewToolSearchTool(registry))
+	registry.ExposeDefinition(tools.ToolDefinition{Name: "computer_use", Description: "Interact with the desktop"})
+	registry.ExposeDefinition(tools.ToolDefinition{Name: "read", Description: "Read workspace files"})
+	handler := newChatToolSelectionTestHandler(registry)
+
+	const query = "From the evidence below, name the function with highest wall-clock self time. Answer without tools or file reads. Top paths: scan_batch 4266423400 ns, run_batches 371000 ns."
+	req := tools.ToolPolicyRequest{Model: "auto", SessionID: "profile", RouteKind: tools.ToolRouteKindChat}
+	ctx := context.Background()
+	handler.stabilizePromptCacheToolSurface("profile", "", memory.ConversationCommandState{}, nil, nil,
+		[]tools.ToolDefinition{{Name: "read"}})
+	if got := handler.selectChatToolsForRequest(ctx, query, req.Model, req.SessionID, "", memory.ConversationCommandState{}, nil, nil); len(got) != 0 {
+		t.Errorf("runtime tools = %v, want none", selectedToolNames(got))
+	}
+	if got := handler.previewChatToolSurfacesForRequest(ctx, query, req, nil, nil); len(got.RoutedDefs) != 0 || len(got.NativeDefs) != 0 {
+		t.Errorf("preview tools = %v, want none", selectedToolNames(got.NativeDefs))
+	}
+	if got := handler.isClarifyNoneToolSurfaceForRequest(ctx, query, req, nil, nil); got {
+		t.Error("explicit tool opt-out should still allow a direct answer")
+	}
+}
+
+func TestSelectChatTools_TextAndQuotedOptOut(t *testing.T) {
+	registry := tools.NewRegistry()
+	registry.Register(tools.NewToolSearchTool(registry))
+	registry.ExposeDefinition(tools.ToolDefinition{Name: "read", Description: "Read workspace files"})
+	registry.ExposeDefinition(tools.ToolDefinition{Name: "web_query", Description: "Search public web pages"})
+	handler := newChatToolSelectionTestHandler(registry)
+	ctx := context.Background()
+	req := tools.ToolPolicyRequest{Model: "auto", SessionID: "profile", RouteKind: tools.ToolRouteKindChat}
+	for _, tc := range []struct {
+		name     string
+		query    string
+		wantNone bool
+	}{
+		{"quoted phrase", `Read profile.json in the workspace and find the entry named "without tools".`, false},
+		{"standalone greeting", "\u4f60\u597d\uff01", true},
+		{"greeting plus action", "Hello! Read profile.json in the workspace.", false},
+		{"follow-up", "Continue reading the profile.json file from the workspace.", false},
+		{"limited negation", "Do not search the web; read profile.json in the workspace.", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runtime := handler.selectChatToolsForRequest(ctx, tc.query, req.Model, req.SessionID, "", memory.ConversationCommandState{}, nil, nil)
+			preview := handler.previewChatToolSurfacesForRequest(ctx, tc.query, req, nil, nil)
+			if (len(runtime) == 0) != tc.wantNone || (len(preview.NativeDefs) == 0) != tc.wantNone {
+				t.Errorf("runtime=%v, preview=%v, want empty=%v", selectedToolNames(runtime), selectedToolNames(preview.NativeDefs), tc.wantNone)
+			}
+		})
+	}
+	t.Run("greeting during active discovery", func(t *testing.T) {
+		handler.deferredToolExposure.Apply(req.SessionID, tools.DeferredToolExposureUpdate{
+			ActivatedTools:   []string{"read"},
+			RegistryVersion:  registry.Version(),
+			PromptPolicyHash: handler.resolvePromptPolicy().Hash,
+		})
+		got := handler.selectChatToolsForRequest(ctx, "Hello!", req.Model, req.SessionID, "", memory.ConversationCommandState{}, nil, nil)
+		if !hasToolDefName(got, "read") {
+			t.Errorf("runtime tools=%v, want previously discovered read tool", selectedToolNames(got))
+		}
+	})
+}
+
 func TestSelectChatToolSurfacesForRequest_GeneralKnowledgeSynthesisCanDiscoverCapabilities(t *testing.T) {
 	handler := newDiscoverFirstSelectionHandler(t, true)
 

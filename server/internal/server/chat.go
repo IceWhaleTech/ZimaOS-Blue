@@ -7678,7 +7678,28 @@ func (h *ChatHandler) isClarifyNoneToolSurfaceForRequest(ctx context.Context, us
 	return selection.NativeMode == chatNativeToolSurfaceModeClarifyNone
 }
 
+func (h *ChatHandler) shouldOmitChatTools(userMessage, sessionID string, deepResearchEnabled *bool) bool {
+	if selector.ExplicitlyDeclinesTools(userMessage) {
+		return true
+	}
+	if !selector.IsStandaloneSmalltalk(userMessage) || shouldForceRequestAgentMode(userMessage, deepResearchEnabled) {
+		return false
+	}
+	if h.settingsHandler != nil && h.settingsHandler.GetAgentMode() {
+		return false
+	}
+	_, hasDeferredTools := h.deferredToolExposure.Snapshot(sessionID)
+	return !hasDeferredTools
+}
+
 func (h *ChatHandler) selectChatToolSurfacesForRequest(ctx context.Context, userMessage string, policyReq tools.ToolPolicyRequest, webSearchEnabled, deepResearchEnabled *bool) chatToolSurfaceSelection {
+	if h.shouldOmitChatTools(userMessage, policyReq.SessionID, deepResearchEnabled) {
+		return chatToolSurfaceSelection{
+			NativeMode:        chatNativeToolSurfaceModeLegacy,
+			SurfaceMode:       chatToolSurfaceModeLegacy,
+			PromptCacheUnsafe: true,
+		}
+	}
 	routedDefs, _ := h.selectToolsDetailed(userMessage, policyReq)
 	routedDefs = applyWebSearchPreference(routedDefs, webSearchEnabled)
 	routedDefs = applyDeepResearchPreference(routedDefs, deepResearchEnabled)
@@ -9590,7 +9611,6 @@ func isImageGenerationIntentMessage(userMessage string) bool {
 		"picture",
 		"photo",
 		"illustration",
-		"art",
 		"logo",
 		"poster",
 		"avatar",
@@ -9605,7 +9625,7 @@ func isImageGenerationIntentMessage(userMessage string) bool {
 		"插画",
 		"海报",
 		"头像",
-	) || isImageArtifactPath(target)
+	) || selector.ContainsTerm(lower, "art") || isImageArtifactPath(target)
 	return hasAction && hasObject
 }
 
@@ -10194,6 +10214,13 @@ func (h *ChatHandler) previewSkillDecisionForRequest(ctx context.Context, userMe
 }
 
 func (h *ChatHandler) previewChatToolSurfacesForRequest(ctx context.Context, userMessage string, policyReq tools.ToolPolicyRequest, webSearchEnabled, deepResearchEnabled *bool) chatToolSurfaceSelection {
+	if h.shouldOmitChatTools(userMessage, policyReq.SessionID, deepResearchEnabled) {
+		return chatToolSurfaceSelection{
+			NativeMode:        chatNativeToolSurfaceModeLegacy,
+			SurfaceMode:       chatToolSurfaceModeLegacy,
+			PromptCacheUnsafe: true,
+		}
+	}
 	routedDefs, _ := h.selectToolsDetailed(userMessage, policyReq)
 	routedDefs = applyWebSearchPreference(routedDefs, webSearchEnabled)
 	routedDefs = applyDeepResearchPreference(routedDefs, deepResearchEnabled)

@@ -2618,6 +2618,15 @@ func TestBuildArtifactWorkflowExecutionHint_ForImageArtifact(t *testing.T) {
 }
 
 func TestIsImageGenerationIntentMessage_UsesSharedIRHeuristics(t *testing.T) {
+	t.Run("requires standalone art cue", func(t *testing.T) {
+		if isImageGenerationIntentMessage("Start with the findings and generate a timing report.") {
+			t.Error("start should not count as an art cue")
+		}
+		if !isImageGenerationIntentMessage("Generate abstract art with a blue background.") {
+			t.Error("standalone art should still count as an image cue")
+		}
+	})
+
 	t.Run("accepts explicit image request", func(t *testing.T) {
 		if !isImageGenerationIntentMessage("Generate an image of a calm lakeside cabin at sunrise.") {
 			t.Fatal("expected explicit image request to be detected")

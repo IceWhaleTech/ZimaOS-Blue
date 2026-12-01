@@ -41,6 +41,31 @@ func TestAnalyzeQuery_NegationScope(t *testing.T) {
 	}
 }
 
+func TestExplicitlyDeclinesTools_QuotedTextIsData(t *testing.T) {
+	for _, query := range []string{
+		`Read profile.json and find the entry named "without tools".`,
+		`Read profile.json and find the entry named 'don't use tools'.`,
+		"Read profile.json and find the entry named `without tools`.",
+		"Read profile.json and find the line below:\n> Do not use tools.",
+		"Read profile.json and compare with this fixture:\n```text\nDo not use tools.\n```",
+		"\u8bfb\u53d6 profile.json \u4e2d\u540d\u4e3a\u300c\u4e0d\u8981\u4f7f\u7528\u5de5\u5177\u300d\u7684\u6761\u76ee\u3002",
+	} {
+		if ExplicitlyDeclinesTools(query) {
+			t.Errorf("quoted data disabled tools for %q", query)
+		}
+	}
+	for _, query := range []string{
+		`Use the supplied evidence. Answer directly from it, without tools or file reads.`,
+		`Find the phrase "without tools" in the supplied text. Don't use any tools.`,
+		`Don't use tools. Reply with "OK".`,
+		"\u4e0d\u8981\u4f7f\u7528\u5de5\u5177\uff0c\u53ea\u56de\u7b54\u4f60\u597d\u3002",
+	} {
+		if !ExplicitlyDeclinesTools(query) {
+			t.Errorf("explicit opt-out missed for %q", query)
+		}
+	}
+}
+
 func TestAnalyzeQuery_JSONFieldNamesAreNotIntent(t *testing.T) {
 	query := `{"corpus":"/tmp/data","task":{"id":"text-control","question":"工单复核周期是多少天？"},"answerSchema":{"type":"object","properties":{"source":{"type":"string"}}},"instruction":"根据 corpus 内文件回答。不要读取参考答案；数字使用整数。"}`
 	signals := AnalyzeQuery(query)

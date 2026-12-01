@@ -12,7 +12,7 @@ const (
 	SelectorCuratedDatasetName        = "selector-curated"
 	SelectorCuratedDatasetDescription = "Curated selector dry-run routing regression dataset."
 	SelectorCuratedDatasetSubject     = "selector_dry_run"
-	SelectorCuratedDatasetVersion     = "selector-curated-v8"
+	SelectorCuratedDatasetVersion     = "selector-curated-v10"
 	SelectorCuratedEvalName           = "Selector Curated Dry Run"
 	selectorCuratedMaxConcurrency     = 8
 	selectorCuratedMaxAttempts        = 3
@@ -145,6 +145,61 @@ func SelectorCuratedEvalSpecSpec(datasetID, datasetVersionID, ownerUserID string
 
 func selectorCuratedCriticalCases() []DatasetManifestItem {
 	items := []DatasetManifestItem{
+		{
+			ID: "explicit-no-tools-profile-summary-en-us",
+			Input: selectorDryRunInput(
+				"From the evidence below, name the function with highest wall-clock self time. Answer without tools or file reads. Top paths: scan_batch 4266423400 ns, run_batches 371000 ns.",
+				"en-US",
+				"Answer a supplied profiler summary without exposing tools or asking for clarification.",
+			),
+			Expected: map[string]interface{}{
+				"contains":           []string{"\"selected_native_tools\":[]"},
+				"skill_need_clarify": false,
+			},
+			Metadata: map[string]interface{}{
+				"critical":           true,
+				"selector_case_type": "explicit_no_tools",
+				"locale":             "en-US",
+				"latency_budget_ms":  1500,
+				"compare_fields":     []string{"selected_native_tools", "skill_need_clarify"},
+			},
+		},
+		{
+			ID: "quoted-no-tools-literal-en-us",
+			Input: selectorDryRunInput(
+				`Read profile.json in the workspace and find the entry named "without tools".`,
+				"en-US",
+				"Preserve file access when the opt-out phrase is quoted data.",
+			),
+			Expected: map[string]interface{}{
+				"not_contains":       []string{"\"selected_native_tools\":[]"},
+				"skill_need_clarify": false,
+			},
+			Metadata: map[string]interface{}{
+				"critical":           true,
+				"selector_case_type": "quoted_tool_opt_out",
+				"locale":             "en-US",
+				"compare_fields":     []string{"selected_native_tools", "skill_need_clarify"},
+			},
+		},
+		{
+			ID: "standalone-greeting-zh-cn",
+			Input: selectorDryRunInput(
+				"\u4f60\u597d\uff01",
+				"zh-CN",
+				"Answer a standalone greeting without shipping tool schemas.",
+			),
+			Expected: map[string]interface{}{
+				"contains":           []string{"\"selected_native_tools\":[]"},
+				"skill_need_clarify": false,
+			},
+			Metadata: map[string]interface{}{
+				"critical":           true,
+				"selector_case_type": "standalone_greeting",
+				"locale":             "zh-CN",
+				"compare_fields":     []string{"selected_native_tools", "skill_need_clarify"},
+			},
+		},
 		selectorCriticalSelectedCase(
 			"selected-embedded-research-screenshot-en-us", "ui_reviewer", "en-US",
 			"Review this screenshot and audit the UI and accessibility.",
