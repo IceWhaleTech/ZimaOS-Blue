@@ -80,7 +80,7 @@ const (
 // WebSearchConfig holds configuration for the web search tool.
 type WebSearchConfig struct {
 	// Provider specifies the search provider to use.
-	// Supported: "duckduckgo", "bing", "searxng", "brave", "tavily", "parallel"
+	// Supported: "duckduckgo", "bing", "searxng", "brave", "tavily", "parallel", "keenable"
 	Provider string
 
 	// Providers specifies a prioritized provider list for fallback (high availability).
@@ -512,6 +512,8 @@ func (w *WebSearchTool) providerFor(provider string) (SearchProvider, error) {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "parallel":
 		return searchProviderFunc{name: "parallel", run: w.searchParallel}, nil
+	case "keenable":
+		return searchProviderFunc{name: "keenable", run: w.searchKeenable}, nil
 	case "duckduckgo":
 		return searchProviderFunc{name: "duckduckgo", run: w.searchDuckDuckGo}, nil
 	case "bing":

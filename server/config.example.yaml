@@ -224,6 +224,9 @@ tool_calling:
       # parallel:  # optional anonymous Search MCP; select with providers: [parallel]
       #   enabled: true
       #   api_key: ""  # optional Parallel key for higher limits
+      # keenable:  # optional web search, keyless by default; select with providers: [keenable]
+      #   enabled: true
+      #   api_key: ""  # optional Keenable key (X-API-Key); empty uses the free keyless endpoint
       brave:
         enabled: false
         api_key: ""
